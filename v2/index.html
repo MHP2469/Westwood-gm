@@ -41,7 +41,7 @@ dialog::backdrop{background:#030915aa;backdrop-filter:blur(3px)}
 dialog p{color:#bdcde1}dialog .primary{margin-top:18px;width:100%}
 @media(max-width:1020px){.board{grid-template-columns:1fr}header .inner{flex-wrap:wrap;padding-top:12px;gap:6px;justify-content:space-between}nav{order:3;flex-basis:100%}nav button{padding:13px 10px}aside{grid-row:2}}
 @media(max-width:680px){.inner{gap:6px;padding-inline:12px}#strip b{font-size:15px}#strip small{font-size:9px}#strip .inner{padding-block:10px}.wide{display:none}.brand{font-size:18px}.tools{padding:10px;gap:6px}td,th{padding:9px 4px}td:first-child,th:first-child{padding-left:9px}.plain{font-size:13px;white-space:normal}.action{width:60px;font-size:12px;padding:7px 2px}main{padding:12px}.pool{font-size:12px}h1{font-size:25px}#search{flex-basis:100%}}
-</style></head><body>
+#leadForm label{display:block;margin:14px 0}#leadForm input,#leadForm select{width:100%;display:block;margin-top:5px}dialog a{color:var(--blue);overflow-wrap:anywhere}#leadError{margin-top:10px}</style></head><body>
 <header><div class="inner"><div class="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#52a8ef" d="M1 3h46l-5 26-18 10L6 29Z"/><path fill="#10213a" d="M4 5h40l-5 22-15 9-15-9Z"/><path fill="#ffcf58" d="M8 9h7l3 13 4-12h5l3 12 4-13h6l-7 19h-6l-3-9-4 9h-6Z"/></svg>WESTWOOD&nbsp;<em>GM</em></div><nav id="nav"></nav><button class="primary" onclick="shareMenu()">↗ Share roster</button></div></header>
 <div id="strip"></div><main id="app"></main><dialog id="drawer"></dialog><script>
 
@@ -49,18 +49,85 @@ const BASE=[{"id": "r0", "name": "Jensen Somerville", "pos": "LT", "year": 4, "w
 const $=id=>document.getElementById(id), money=k=>'$'+(k/1000).toFixed(2)+'M', esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const groups={QB:['QB'],RB:['RB'],WR:['X','Z','SLOT'],TE:['TE'],OL:['LT','LG','C','RG','RT'],DL:['EDGE','DE','DT'],LB:['MIKE','WILL'],CB:['LCB','RCB'],S:['NB','SS','FS'],ST:['K','P','LS']};const group=p=>Object.keys(groups).find(g=>groups[g].includes(p.pos));const target={QB:5,RB:6,WR:12,TE:6,OL:19,DL:23,LB:9,CB:10,S:9,ST:6};
 const defaults=()=>({cap:49000,players:BASE.map(p=>({...p})),depth:{},mode:'baseline'});let state=defaults(),tab='Dashboard',filter='All',query='',view='all';
-function save(){try{if(location.hash)history.replaceState(null,"",location.pathname);localStorage.setItem('westwood-gm-v2',JSON.stringify(state))}catch(e){}}function update(){save();render()}const active=()=>state.players.filter(p=>p.active), spend=()=>active().reduce((s,p)=>s+p.cost,0), transfers=()=>active().filter(p=>p.school!=='UCLA'), fresh=()=>active().filter(p=>p.status==='Incoming freshman'), ret=()=>active().filter(p=>p.school==='UCLA'&&p.status!=='Incoming freshman');const sum=a=>a.reduce((s,p)=>s+p.cost,0);function go(t){tab=t;filter='All';query='';view='all';render();window.scrollTo(0,0)}function toggle(id){let p=state.players.find(p=>p.id===id);p.active=!p.active;update()}function cost(id,v){state.players.find(p=>p.id===id).cost=Math.max(0,Math.round(Number(v)||0));update()}function setCap(v){state.cap=Math.max(0,Math.round(Number(v)||0));update()}function reset(){if(confirm('Reset all edits to the December 24 baseline?')){state=defaults();history.replaceState(null,'',location.pathname);update()}}function scenario(){if(!confirm("Replace current edits with the recommended scenario?"))return;state=defaults();let names=['Zion Elee','Matthew Stenbroten','Deuce Geralds','Jericho Johnson','Steve Mboumoua','Premium MIKE target','Kamar Mothudi',"Ta'Mere Robinson",'Dakorien Moore','Jack Ressler','David Sanders Jr.','Michael Carroll','Starting OL target','Starting TE target','TE rotation target','Jordon Davison','Elite CB target','CB depth target','Nickel upgrade target'];state.players.forEach(p=>{if(names.includes(p.name))p.active=true});state.mode='scenario';update()}
+function save(){try{if(location.hash)history.replaceState(null,"",location.pathname);localStorage.setItem('westwood-gm-v2',JSON.stringify(state))}catch(e){}}function update(){save();render()}const active=()=>state.players.filter(p=>p.active), spend=()=>active().reduce((s,p)=>s+p.cost,0), transfers=()=>active().filter(p=>p.school!=='UCLA'), fresh=()=>active().filter(p=>p.status==='Incoming freshman'), ret=()=>active().filter(p=>p.school==='UCLA'&&p.status!=='Incoming freshman');const sum=a=>a.reduce((s,p)=>s+p.cost,0);function go(t){tab=t;filter='All';query='';view='all';render();window.scrollTo(0,0)}function toggle(id){let p=state.players.find(p=>p.id===id);p.active=!p.active;update()}function cost(id,v){state.players.find(p=>p.id===id).cost=Math.max(0,Math.round(Number(v)||0));update()}function setCap(v){state.cap=Math.max(0,Math.round(Number(v)||0));update()}function baselineWithLeads(){const x=defaults();x.players.push(...state.players.slice(BASE.length).map(p=>({...p,active:false})));return x}
+function reset(){if(confirm('Reset all edits to the December 24 baseline?')){state=baselineWithLeads();history.replaceState(null,'',location.pathname);update()}}function scenario(){if(!confirm("Replace current edits with the recommended scenario?"))return;state=baselineWithLeads();let names=['Zion Elee','Matthew Stenbroten','Deuce Geralds','Jericho Johnson','Steve Mboumoua','Premium MIKE target','Kamar Mothudi',"Ta'Mere Robinson",'Dakorien Moore','Jack Ressler','David Sanders Jr.','Michael Carroll','Starting OL target','Starting TE target','TE rotation target','Jordon Davison','Elite CB target','CB depth target','Nickel upgrade target'];state.players.forEach(p=>{if(!p.id.startsWith("u")&&names.includes(p.name))p.active=true});state.mode='scenario';update()}
 function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='westwood-roster.json';a.click();URL.revokeObjectURL(a.href)}function loadFile(e){let f=e.target.files[0];if(!f)return;f.text().then(t=>{let x=JSON.parse(t);if(!Array.isArray(x.players)||!Number.isFinite(x.cap))throw Error();restore(x);update()}).catch(()=>alert('Invalid roster file'))}
 function metrics(){let left=state.cap-spend(),n=active().length;return `<div class="grid"><div class="card"><small>PLAYER COMPENSATION</small><div class="metric">${money(spend())}</div><small>of ${money(state.cap)} ceiling</small></div><div class="card"><small>AVAILABLE BUDGET</small><div class="metric ${left<0?'bad':'good'}">${money(left)}</div><small>${left<0?'Over budget':'Unallocated'}</small></div><div class="card"><small>ROSTER SIZE</small><div class="metric ${n>105?'bad':''}">${n}<small> / 105</small></div><small>${n>105?n-105+' above planning limit':105-n+' open slots'}</small></div><div class="card"><small>PORTAL ACQUISITIONS</small><div class="metric">${transfers().length}</div><small>${money(sum(transfers()))} committed in simulation</small></div></div>`}
 function dashboard(){return `<div class="hero"><div class="eyebrow">The 2027 strategy</div><h2>Retain the foundation. Raise the ceiling.</h2><p>Build an elite defensive front around our returning core, replace both starting linebackers, and give Nico the weapons and protection to compete nationally. Pay a premium for exceptional talent, not ordinary depth.</p><p>Start in Roster Builder. Tap a player’s name to change their offer, or tap ✓ In to release them. Aim for 105 players within budget.</p><div class="flex"><button class="primary" onclick="go('Roster Builder')">Build your roster →</button><button onclick="go('Philosophy')">GM philosophy</button></div></div>${metrics()}<div class="flex" style="margin-bottom:16px"><button class="primary" onclick="scenario()">Load recommended target scenario</button><button onclick="reset()">Reset to current roster</button><button onclick="shareMenu()">Share roster</button><button onclick="download()">Export</button><label class="tag">Import <input type="file" accept=".json" onchange="loadFile(event)" style="width:105px"></label></div><div class="split"><div class="card"><h3>Budget allocation</h3><small>Editable cap ($ thousands)</small> <input type="number" value="${state.cap}" onchange="setCap(this.value)"><div class="bar">${[[sum(ret()),'#2876a9'],[sum(fresh()),'#9cb5c8'],[sum(transfers()),'#d3a33a']].map(([v,c])=>`<span style="width:${Math.min(100,v/Math.max(state.cap,1)*100)}%;background:${c}"></span>`).join('')}</div>${[['Returning players',sum(ret())],['Incoming freshmen',sum(fresh())],['Transfers / planning slots',sum(transfers())],['Unallocated',state.cap-spend()]].map(([n,v])=>`<p class="flex spread"><span>${n}</span><b>${money(v)}</b></p>`).join('')}<small>Baseline: $19M retention + $5M freshmen. Portal planning ceiling $24.3M, reserve $0.7M.</small></div><div class="card"><h3>Priority acquisitions</h3>${[['01','Elite EDGE','Franchise pass rusher'],['02','Elite DT','Interior disruption'],['03','WR1','Transform the passing game'],['04','MIKE + WILL','Two proven starters'],['05','Offensive line','Protect Nico'],['06','Tight end','Starter and rotation']].map(([n,p,d])=>`<p><span class="tag gold">${n}</span> <b>${p}</b><br><small>${d}</small></p>`).join('')}</div></div><div class="card"><h3>Roster construction</h3>${rosterCounts()}<p class="muted">The recommended scenario intentionally leaves roster cuts to the GM. It is a target portfolio, not a compliant final roster.</p></div>`}
 function rosterCounts(){return `<div class="tablewrap"><table><thead><tr><th>Group</th><th>Active</th><th>Target</th><th>Difference</th></tr></thead><tbody>${Object.keys(groups).map(g=>{let n=active().filter(p=>group(p)===g).length;return `<tr><td>${g}</td><td>${n}</td><td>${target[g]}</td><td class="${n>target[g]?'bad':''}">${n-target[g]>0?'+':''}${n-target[g]}</td></tr>`}).join('')}</tbody></table></div>`}
 const off=[['X','SLOT','Z'],['LT','LG','C','RG','RT','TE'],['QB'],['RB']],def=[['EDGE','DT1','DT2','DE'],['MIKE','WILL'],['LCB','NB','RCB'],['SS','FS']];function eligible(p,k){if(k.startsWith('DT'))return p.pos==='DT'||p.name==='Sahir West';if(k==='DE'||k==='EDGE')return ['DE','EDGE'].includes(p.pos);if(['LCB','RCB'].includes(k))return ['LCB','RCB'].includes(p.pos);if(['MIKE','WILL'].includes(k))return ['MIKE','WILL'].includes(p.pos);return p.pos===k}function projectedSlots(){let used=new Set(),slots={};for(let k of [...off.flat(),...def.flat()]){let a=active().filter(p=>eligible(p,k)&&!used.has(p.id));a.sort((a,b)=>{let score=p=>(p.school!=='UCLA'?10000:0)+(p.name==='Nico Iamaleava'?20000:0)+(p.pos===k?500:0)+(k==='DT2'&&p.name==='Sahir West'?9000:0)+p.cost;return score(b)-score(a)});let p=a.find(p=>p.id===state.depth[k])||a[0];if(p)used.add(p.id);slots[k]={p,a}}return slots}
-function depth(){const slots=projectedSlots(),used=new Set(Object.values(slots).map(s=>s.p?.id));function field(rows){return `<div class="field"><div class="formation">${rows.map(row=>`<div class="line">${row.map(k=>{let {p,a}=slots[k];let backups=active().filter(x=>eligible(x,k)&&!used.has(x.id)).sort((a,b)=>b.cost-a.cost).slice(0,2);return `<div class="slot ${!p?'empty':p.school!=='UCLA'?'new':''}"><div class="pos">${k}</div><b>${p?esc(p.name):'OPEN'}</b><small>${p?money(p.cost):'Recruit'}</small><select aria-label="Starter ${k}" onchange="state.depth['${k}']=this.value;update()">${a.map(x=>`<option value="${x.id}" ${p?.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><small>${['EDGE','DE','DT1','DT2','RB'].includes(k)?'Rotation':'Next up'}: ${backups.map(x=>esc(x.name)).join(' / ')||'—'}</small></div>`}).join('')}</div>`).join('')}</div></div>`}return `${metrics()}<div class="card"><div class="flex spread"><h2>Projected offense · 11 personnel</h2><span class="tag">Blue = UCLA</span><span class="tag gold">Gold = acquisition</span></div>${field(off)}<p class="muted">Projected starters are automatically suggested from selected players and estimated compensation. Use each dropdown to override. Scroll the field horizontally on smaller screens.</p></div><div class="card"><h2>Projected defense · 4–2–5</h2>${field(def)}<p class="muted">West is eligible for interior placement in this simulation. Rotational names can appear in more than one compatible position. Returning linebackers are not endorsed as starters; until acquisitions are selected, they are provisional depth-chart occupants.</p></div><div class="card"><h3>Special teams</h3>${active().filter(p=>group(p)==='ST').map(p=>`<p>${p.pos} · ${esc(p.name)}</p>`).join('')}</div>`}
+const rotation=(k,used)=>active().filter(x=>eligible(x,k)&&!used.has(x.id)).sort((a,b)=>b.cost-a.cost).slice(0,2);
+function depth(){const slots=projectedSlots(),used=new Set(Object.values(slots).map(s=>s.p?.id));function field(rows){return `<div class="field"><div class="formation">${rows.map(row=>`<div class="line">${row.map(k=>{let {p,a}=slots[k];let backups=rotation(k,used);return `<div class="slot ${!p?'empty':p.school!=='UCLA'?'new':''}"><div class="pos">${k}</div><b>${p?esc(p.name):'OPEN'}</b><small>${p?money(p.cost):'Recruit'}</small><select aria-label="Starter ${k}" onchange="state.depth['${k}']=this.value;update()">${a.map(x=>`<option value="${x.id}" ${p?.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><small>${['EDGE','DE','DT1','DT2','RB'].includes(k)?'Rotation':'Next up'}: ${backups.map(x=>esc(x.name)).join(' / ')||'—'}</small></div>`}).join('')}</div>`).join('')}</div></div>`}return `${metrics()}<div class="flex spread" style="margin-bottom:16px"><h2>Depth Chart</h2><button class="primary" onclick="shareMenu();saveImage(true)">Download depth chart PNG</button></div><div class="card"><div class="flex spread"><h2>Projected offense · 11 personnel</h2><span class="tag">Blue = UCLA</span><span class="tag gold">Gold = acquisition</span></div>${field(off)}<p class="muted">Projected starters are automatically suggested from selected players and estimated compensation. Use each dropdown to override. Scroll the field horizontally on smaller screens.</p></div><div class="card"><h2>Projected defense · 4–2–5</h2>${field(def)}<p class="muted">West is eligible for interior placement in this simulation. Rotational names can appear in more than one compatible position. Returning linebackers are not endorsed as starters; until acquisitions are selected, they are provisional depth-chart occupants.</p></div><div class="card"><h3>Special teams</h3>${active().filter(p=>group(p)==='ST').map(p=>`<p>${p.pos} · ${esc(p.name)}</p>`).join('')}</div>`}
 function philosophy(){return `<div class="hero"><div class="eyebrow">The Westwood GM thesis</div><h2>Build the best $49 million roster, not the most expensive one.</h2><p>Defense: from good to elite. Offense: raise the ceiling. Roster: build for 2027 and 2028.</p></div><div class="grid">${[['Protect the foundation','Retain major contributors. Avoid replacing proven players unless a clear upgrade justifies the cost.'],['Win in the trenches','One elite EDGE, a premier interior disruptor, a stout run anchor and affordable rotation. Pair young upside with veteran experience.'],['Rebuild linebacker','Acquire two proven starters. Prioritize production, coverage, run defense and leadership over recruiting pedigree alone.'],['Give Nico weapons','Add a legitimate WR1, complementary receiver, featured back, starting tight end and stronger protection.'],['Pay selectively above market','Budget a 15–25% premium for elite national targets; up to 35% for exceptional bidding wars. Avoid overpaying for depth.'],['Recruit with leverage','Look for Southern California homecomings, coaching relationships and productive smaller-school breakouts.'],['Build beyond one season','Favor multiple years of eligibility when practical; pair young stars with experienced leaders.'],['Stay disciplined','Maintain roster and budget limits. Treat compensation as an estimate, not a reported contract.']].map(([h,p],i)=>`<div class="card"><div class="eyebrow">Principle ${i+1}</div><h3>${h}</h3><p>${p}</p></div>`).join('')}</div><div class="card"><h3>Competitive acquisition premium</h3><table><tr><th>Recruiting context</th><th>Planning premium</th></tr>${[['Local ties','0–5%'],['Regional / coaching ties','0–10%'],['Smaller-school breakout','5–10%'],['Established Power Four starter','10–15%'],['Elite national target','15–25%'],['Exceptional bidding war','25–35%']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table><p class="muted">These are hypothetical offer adjustments, not measured market premiums. Do not stack automatically.</p></div>`}
 let sortKey='cost',dir=-1;
+function customPlayer(q){
+ const {id,name,school,pos,year,cost,active,source=''}=q;
+ if(typeof id!=='string'||!/^u[a-f0-9]{32}$/.test(id)||
+ ![name,school].every(v=>typeof v==='string'&&v.trim()&&v.length<=65&&!/[<>\x00-\x1f]/.test(v))||
+ /^(ucla|tbd)$/i.test(school.trim())||!Object.values(groups).flat().includes(pos)||
+ !Number.isInteger(year)||year<0||year>7||typeof active!=='boolean'||
+ !Number.isInteger(cost)||cost<0||cost>999999||typeof source!=='string'||source.length>400||
+ (source&&(!/^https:\/\//i.test(source)||new URL(source).username||new URL(source).password)))throw Error();
+ return {id,name:name.trim(),school:school.trim(),pos,year,cost,active,source,status:'Fan lead',note:'Fan suggestion. Portal status, eligibility and offer are unverified.'}
+}
+function sameLead(a,b){
+ const clean=v=>v.toLowerCase().replace(/[\s.'’_-]/g,'');
+ return a.id===b.id||clean(a.name)===clean(b.name)&&clean(a.school)===clean(b.school)
+}
+function leadForm(q={}){
+ const d=$('drawer');
+ d.innerHTML=`<button style="float:right" onclick="$('drawer').close()">Close ×</button>
+ <p class="eyebrow">Scouting board</p><h2>${q.id?'Review fan suggestion':'Add a player'}</h2>
+ <p>Save a lead to your board. You can add them to your roster or suggest them to the community afterward.</p>
+ <form id="leadForm">
+ <label>Player name<input required maxlength="65" name="player" value="${esc(q.name||'')}"></label>
+ <label>Current or last school<input required maxlength="65" name="school" value="${esc(q.school||'')}"></label>
+ <label>Projected position<select required name="pos"><option value="">Choose position</option>${Object.entries(groups).map(([g,list])=>`<optgroup label="${g}">${list.map(k=>`<option ${q.pos===k?'selected':''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></label>
+ <label>2027 year<select name="year">${Array.from({length:8},(_,i)=>`<option value="${i}" ${q.year===i?'selected':''}>${i||'Unknown'}</option>`).join('')}</select></label>
+ <label>Simulated offer ($ thousands)<input type="number" required min="0" max="999999" name="cost" value="${q.cost??''}" placeholder="250 = $250,000"></label>
+ <label>Public source link (optional)<input type="url" name="source" maxlength="400" placeholder="https://" value="${esc(q.source||'')}"></label>
+ <small>Shared rosters include fan leads and their source links. Use public information only.</small>
+ <div class="bad" role="alert" id="leadError"></div><button class="primary">Save to scouting board</button></form>`;
+ $('leadForm').onsubmit=e=>{
+ e.preventDefault();const v=Object.fromEntries(new FormData(e.target));let p;
+ try{p=customPlayer({...v,name:v.player,year:+v.year,cost:+v.cost,active:false,id:'u'+crypto.randomUUID().replaceAll('-','')})}
+ catch{$('leadError').textContent='Check the name and school (outside UCLA) and use a public HTTPS link or leave it blank.';return}
+ const match=state.players.find(x=>sameLead(x,p));
+ if(!match)state.players.push(p);
+ d.close();go('Scouting Board');query=(match||p).name;update();profile((match||p).id);
+ if(match)d.insertAdjacentHTML('afterbegin','<p class="good">Already on your board. Existing offer kept.</p>')
+ };d.showModal()
+}
+function forgetLead(id){
+ if(!confirm('Remove this fan lead from your board and roster?'))return;
+ state.players=state.players.filter(p=>p.id!==id);
+ for(const k in state.depth)if(state.depth[k]===id)delete state.depth[k];
+ $('drawer').close();query='';update()
+}
+function shareLead(id){
+ const p=state.players.find(x=>x.id===id);
+ const url=location.href.split('#')[0]+'#scout='+encodeURIComponent(JSON.stringify({...p,active:false}));
+ const issue=new URL('https://github.com/MHP2469/Westwood-gm/issues/new');
+ issue.searchParams.set('title','Scouting suggestion: '+p.name+' • '+p.school);
+ issue.searchParams.set('body',[p.name,p.school,p.pos,'Projected year: '+(p.year||'Unknown'),'Simulated offer ($K): '+p.cost,'Public source: '+(p.source||'Please add a public source before submitting.'),'Fan suggestion for review.'].join('\n'));
+ $('drawer').innerHTML=`<button style="float:right" onclick="$('drawer').close()">Close ×</button><p class="eyebrow">Fan lead</p><h2>${esc(p.name)}</h2>
+ <button class="primary" id="copyLead">Copy player link</button>
+ <p id="copyStatus" role="status">Paste into a message or BRO post. Anyone can review this player and add them to their own board without replacing their roster.</p>
+ <h3>Suggest for the public board</h3><p>Opens a public GitHub issue draft. Sign in, include a public source and submit for review. Suggestions do not appear automatically.</p>
+ <a target="_blank" rel="noopener noreferrer" href="${esc(issue.href)}">Open suggestion draft ↗</a>`;
+ $('copyLead').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('copyStatus').textContent='Player link copied. Paste it into a message or post.'}catch{prompt('Copy player link',url)}}
+}
+function checkLead(){
+ if(!location.hash.startsWith('#scout='))return;
+ try{let p=customPlayer(JSON.parse(decodeURIComponent(location.hash.slice(7))));$('drawer').close();leadForm(p)}
+ catch{alert('Invalid player link. Your roster is unchanged.')}
+}
 function restore(x){
- if(!Number.isSafeInteger(x.cap)||x.cap<0||!Array.isArray(x.players)||x.players.length!==BASE.length)throw Error();
+ if(!Number.isSafeInteger(x.cap)||x.cap<0||!Array.isArray(x.players)||x.players.length<BASE.length)throw Error();
  let s=defaults();s.cap=x.cap;
+ for(const v of x.players)if(!BASE.some(p=>p.id===v.id)){
+ const p=customPlayer(v);if(s.players.some(b=>sameLead(b,p)))throw Error();s.players.push(p)}
+ if(s.players.length!==x.players.length)throw Error();
  for(let p of s.players){
  let q=x.players.find(v=>v.id===p.id);
  if(!q||typeof q.active!=='boolean'||!Number.isSafeInteger(q.cost)||q.cost<0)throw Error();
@@ -74,7 +141,7 @@ function shareMenu(){
  <p class="eyebrow">Westwood GM</p><h2>Share your roster</h2>
  <button class="primary" onclick="share()">Copy roster link</button>
  <p>Paste the link into a text or email. Anyone with it can open this roster and try their own changes without changing yours.</p>
- <button style="width:100%" onclick="saveImage()">Download PNG image</button>
+ <button class="primary" onclick="saveImage(true)">Download depth chart PNG</button><p>Offense and defense together, including starters and backups.</p><button style="width:100%" onclick="saveImage()">Download full roster PNG</button>
  <p>Save a picture of the full roster, projected starters and budget to post or send.</p>
  <div id="shareStatus" role="status"></div>`;
  d.showModal()
@@ -113,21 +180,57 @@ function rosterImage(){
  label('Unofficial fan simulation  •  Illustrative offers and unverified targets  •  mhp2469.github.io/Westwood-gm/v2/',48,c.height-40,23,muted,1344);
  return c
 }
-function saveImage(){
- const url=rosterImage().toDataURL('image/png'),a=document.createElement('a');
- a.href=url;a.download='Westwood-GM-2027.png';document.body.append(a);a.click();a.remove();
+function depthImage(){
+ const c=document.createElement('canvas');c.width=1920;c.height=2020;
+ const ctx=c.getContext('2d'),slots=projectedSlots(),used=new Set(Object.values(slots).map(s=>s.p?.id));
+ const gold='#ffce55',blue='#78c7ff',white='#f6faff',muted='#b0c5da';
+ function box(x,y,w,h,color,r=0){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+ function text(s,x,y,size,color=white,width=1760,align='left',weight=700){
+ ctx.fillStyle=color;ctx.textAlign=align;ctx.font=weight+' '+size+'px Arial';ctx.fillText(s,x,y,width)}
+ box(0,0,1920,2020,'#081424');box(0,0,1920,12,gold);
+ text('WESTWOOD GM',62,79,44,gold);text('UCLA FOOTBALL    /    PROJECTED DEPTH CHART    /    2027',1858,78,35,white,1290,'right');
+ text(active().length+' players     •     '+money(spend())+' committed     •     '+money(state.cap)+' budget',64,143,30,muted);
+ text('UCLA',1350,143,28,blue);text('ACQUISITION',1470,143,28,gold);text('OPEN',1734,143,28,'#ff9188');
+ function unit(rows,y,title,scheme){
+ box(48,y,1824,845,'#102b40',20);
+ for(let j=0;j<10;j++){
+ const x=105+j*190;box(x,y+86,2,738,'#214056');
+ for(let i=0;i<5;i++)for(let h of [335,587])box(x+i*38,y+h,2,15,'#315069')
+ }
+ box(48,y,1824,86,'#183955',14);text(title,82,y+57,40);text(scheme,1835,y+55,30,blue,750,'right');
+ rows.forEach((row,j)=>row.forEach((k,i)=>{
+ const p=slots[k].p,backups=rotation(k,used);
+ const w=Math.min(446,Math.floor(1764/row.length)-12),x=960+(i-(row.length-1)/2)*(w+12),top=y+104+j*183;
+ const tone=!p?'#ff9188':p.school==='UCLA'?blue:gold;
+ box(x-w/2,top,w,168,'#081827',12);box(x-w/2+8,top,w-16,5,tone,2);
+ text(k,x,top+37,24,tone,w-20,'center');
+ text(p?p.name:'OPEN',x,top+76,31,white,w-24,'center');
+ box(x-w/2+18,top+89,w-36,1,'#34485f');
+ backups.forEach((b,n)=>text(b.name,x,top+119+n*30,24,muted,w-22,'center',500))
+ }))
+ }
+ unit(off,185,'OFFENSE','11 PERSONNEL');unit(def,1055,'DEFENSE','4–2–5');
+ text('Bold = starter   /   Backups may cover multiple positions   /   Unofficial fan simulation',60,1971,27,muted,1180);
+ text('mhp2469.github.io/Westwood-gm/v2/',1860,1971,28,gold,615,'right');
+ return c
+}
+function saveImage(chart=false){
+ const url=(chart?depthImage():rosterImage()).toDataURL('image/png'),a=document.createElement('a');
+ a.href=url;a.download=chart?'Westwood-GM-Depth-Chart-2027.png':'Westwood-GM-2027.png';document.body.append(a);a.click();a.remove();
  $('shareStatus').innerHTML='<p>On a phone, you can also press and hold the image below to save or share it.</p><img style="width:100%" alt="2027 roster" src="'+url+'">'
 }
 function share(){
  if(location.protocol==='file:')return download();
- let changes=state.players.filter((p,i)=>p.active!==BASE[i].active||p.cost!==BASE[i].cost).map(p=>[p.id,+p.active,p.cost]);
- let url=location.href.split('#')[0]+'#v2='+btoa(JSON.stringify([state.cap,changes,state.depth]));
+ let changes=state.players.slice(0,BASE.length).filter((p,i)=>p.active!==BASE[i].active||p.cost!==BASE[i].cost).map(p=>[p.id,+p.active,p.cost]);
+ let url=location.href.split('#')[0]+'#v2='+btoa(encodeURIComponent(JSON.stringify([state.cap,changes,state.depth,state.players.slice(BASE.length)])));
  if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>$('shareStatus').textContent='Link copied. Paste it into your message.').catch(()=>prompt('Copy roster link',url));else prompt('Copy roster link',url)
 }
 function init(){
  try{
  if(location.hash.startsWith('#v2=')){
- let [cap,changes,depth]=JSON.parse(atob(location.hash.slice(4))),x=defaults();
+ const rawLink=atob(location.hash.slice(4));
+ let [cap,changes,depth,extras=[]]=JSON.parse(rawLink.startsWith('[')?rawLink:decodeURIComponent(rawLink)),x=defaults();
+ x.players.push(...extras.map(customPlayer));
  for(let [id,on,cost] of changes)Object.assign(x.players.find(p=>p.id===id),{active:!!on,cost});
  restore({...x,cap,depth});return}
  let raw=localStorage.getItem('westwood-gm-v2');if(raw)restore(JSON.parse(raw))
@@ -140,10 +243,11 @@ function strip(){
 }
 function board(){
  return `<div class="eyebrow">UCLA Football &nbsp; / &nbsp; 2027 season</div><div class="flex spread"><h1>${tab}</h1><small id="count"></small></div>
+ ${tab==='Scouting Board'?'<div class="flex spread" style="margin-bottom:16px"><span class="muted">Scouting leads and placeholders · No live portal feed</span><button class="primary" onclick="leadForm()">＋ Add a player</button></div>':''}
  <div class="board"><section class="card pool"><div class="tools flex">
  <input type="search" id="search" placeholder="Search player, school or position" aria-label="Search players" value="${esc(query)}" oninput="query=this.value;rows()">
  <select aria-label="Position" onchange="filter=this.value;rows()">${['All',...Object.keys(groups)].map(g=>`<option value="${g}" ${filter===g?'selected':''}>${g==='All'?'All positions':g}</option>`).join('')}</select>
- <select aria-label="Roster status" onchange="view=this.value;rows()">${['all','active','inactive'].map((g,i)=>`<option value="${g}" ${view===g?'selected':''}>${['All players','On roster','Available'][i]}</option>`).join('')}</select></div>
+ <select aria-label="Roster status" onchange="view=this.value;rows()">${['all','active','inactive'].map((g,i)=>`<option value="${g}" ${view===g?'selected':''}>${['All players','On roster','Off roster'][i]}</option>`).join('')}</select></div>
  <div id="results" class="tablewrap"></div></section>
  <aside><div class="card"><h3>Roster needs</h3><small>Selected / target by position</small>
  ${Object.keys(groups).map(g=>{let n=active().filter(p=>group(p)===g).length;return `<button class="lineup" onclick="filter='${g}';query='';view='all';render();window.scrollTo(0,0)"><span>${g}</span>${track(n,target[g])}<small>${n} / ${target[g]}</small></button>`}).join('')}
@@ -154,14 +258,16 @@ function board(){
 function rows(){
  let a=state.players.filter(p=>(tab!=='Scouting Board'||p.school!=='UCLA')&&(filter==='All'||group(p)===filter)&&(view==='all'||p.active===(view==='active'))&&[p.name,p.school,p.pos,group(p)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  a.sort((x,y)=>dir*(typeof x[sortKey]==='string'?x[sortKey].localeCompare(y[sortKey]):x[sortKey]-y[sortKey]));
- $('count').textContent=a.length+' players';
- $('results').innerHTML=`<table><thead><tr>${[['name','Player'],['pos','Pos'],['year','Year'],['status','Source'],['cost','Offer']].map(([k,l],i)=>`<th class="${[2,3].includes(i)?'wide':''}"><button class="sort" onclick="dir=sortKey==='${k}'?-dir:1;sortKey='${k}';rows()">${l} ${sortKey===k?dir>0?'↑':'↓':''}</button></th>`).join('')}<th>Roster</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="plain" onclick="profile('${p.id}')">${esc(p.name)}<small>${esc(p.school)}${p.school!=='UCLA'?p.school==='TBD'?' · Placeholder':' · Unverified':''}</small></button></td><td><span class="tag">${p.pos}</span></td><td class="wide">${p.year||'—'}</td><td class="wide"><span class="tag ${p.school==='UCLA'?'':'gold'}">${p.status}</span></td><td><button class="plain" onclick="profile('${p.id}')">${p.cost>=1000&&p.cost%10===0?money(p.cost):'$'+p.cost+'K'}</button></td><td><button class="action ${p.active?'chosen':'out'}" aria-label="${p.active?'Release':'Add'} ${esc(p.name)}" onclick="toggle('${p.id}')">${p.active?'✓ In':'＋ Add'}</button></td></tr>`).join('')}</tbody></table>${a.length?'':'<p class="tools">No matches. Try another position or clear your search.</p>'}`
+ $('count').textContent=a.length+(tab==='Scouting Board'?(a.length===1?' entry':' entries'):(a.length===1?' player':' players'));
+ $('results').innerHTML=`<table><thead><tr>${[['name','Player'],['pos','Pos'],['year','Year'],['status','Source'],['cost','Offer']].map(([k,l],i)=>`<th class="${[2,3].includes(i)?'wide':''}"><button class="sort" onclick="dir=sortKey==='${k}'?-dir:1;sortKey='${k}';rows()">${l} ${sortKey===k?dir>0?'↑':'↓':''}</button></th>`).join('')}<th>Roster</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="plain" onclick="profile('${p.id}')">${esc(p.name)}<small>${esc(p.school)}${p.school!=='UCLA'?p.school==='TBD'?' · Placeholder':p.status==='Fan lead'?' · Fan lead':' · Unverified':''}</small></button></td><td><span class="tag">${p.pos}</span></td><td class="wide">${p.year||'—'}</td><td class="wide"><span class="tag ${p.school==='UCLA'?'':'gold'}">${p.status}</span></td><td><button class="plain" onclick="profile('${p.id}')">${p.cost>=1000&&p.cost%10===0?money(p.cost):'$'+p.cost+'K'}</button></td><td><button class="action ${p.active?'chosen':'out'}" aria-label="${p.active?'Release':'Add'} ${esc(p.name)}" onclick="toggle('${p.id}')">${p.active?'✓ In':'＋ Add'}</button></td></tr>`).join('')}</tbody></table>${a.length?'':'<p class="tools">No matches. Try another position or clear your search.</p>'}`
 }
 function profile(id){
  let p=state.players.find(p=>p.id===id),d=$('drawer');
  d.innerHTML=`<button style="float:right" onclick="document.getElementById(&quot;drawer&quot;).close()">Close ×</button><p class="eyebrow">Player profile</p><h1>${esc(p.name)}</h1><b>${p.pos} · ${esc(p.school)} · ${p.status}</b>
  <p>Projected 2027 year &nbsp; ${p.year||'Unknown'} ${p.weight?' · '+p.weight+' lb':''}</p>
  <p>${esc(p.note||'December 24 roster projection.')}</p><p>Eligibility and availability are estimates.</p>
+ ${p.source?'<p>Source supplied by fan<br><a target="_blank" rel="noopener noreferrer" href="'+esc(p.source)+'">'+esc(p.source)+'</a></p>':''}
+ ${p.status==='Fan lead'?`<button onclick="shareLead('${id}')">Share or suggest this player ↗</button><button style="margin-top:8px" onclick="forgetLead('${id}')">Remove fan lead</button>`:''}
  <form onsubmit="event.preventDefault();document.getElementById(&quot;drawer&quot;).close();cost('${id}',offer.value)"><label>Annual offer ($ thousands) <input id="offer" required type="number" min="0" max="999999" value="${p.cost}"></label>
  <p id="impact"></p><button class="primary">Save offer</button></form>
  <button style="margin-top:12px;width:100%" onclick="document.getElementById(&quot;drawer&quot;).close();toggle('${id}')">${p.active?'Release player':'Add at current offer'}</button>`;
@@ -173,6 +279,6 @@ function render(){
  $('app').innerHTML=({'Dashboard':dashboard,'Depth Chart':depth,Philosophy:philosophy}[tab]||board)()+`<div class="footer">Westwood GM V2 beta · Unofficial fan simulation · Dec 24, 2026 BRO baseline · Illustrative offers and projections · No affiliation with UCLA or On3 · Local saves when supported</div>`;
  if($('results'))rows()
 }
-window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#v2=')){init();go('Dashboard')}})
-init();render()
+window.addEventListener('hashchange',()=>{checkLead();if(location.hash.startsWith('#v2=')){init();go('Dashboard')}})
+init();render();checkLead()
 </script></body></html>
