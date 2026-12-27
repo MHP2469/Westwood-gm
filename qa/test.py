@@ -24,6 +24,15 @@ assert e("""sweep.length===64 && sweep.every(([id,name,school,pos,cost,note])=>{
  !matches[0].active && matches[0].note.includes(note) && group(matches[0])
 })""")
 e("go('Scouting Board')")
+p.fill('#search','Howes')
+click('#results .plain')
+assert p.input_value('#offer')=='2070'
+p.fill('#offer','2501')
+click('text=Save offer')
+assert e("$('offer').validity.rangeOverflow")
+p.fill('#offer','2500')
+click('text=Save offer')
+assert e("state.players.find(x=>x.id==='ot-howes').cost===2500")
 p.fill('#search','Mississippi State')
 for name in ['Jett Jefferson','Kyle Johnson','Jameer Grimsley']:
  assert L('tbody tr').filter(has_text=name).count()==1
@@ -41,10 +50,10 @@ p.reload()
 assert e('spend()')==27500
 e("let oldSave=defaults('dec24');oldSave.players[0].cost=555;localStorage.setItem('westwood-gm-v2',JSON.stringify(oldSave))")
 p.reload()
-assert e("edition==='dec27cb'&&spend()===24005&&state.players.length===210")
+assert e("edition==='howes'&&spend()===24005&&state.players.length===211")
 e("localStorage.setItem('westwood-gm-v2',JSON.stringify(defaults('dec27')))")
 p.reload()
-assert e("state.players.length===210&&spend()===24000")
+assert e("state.players.length===211&&spend()===24000")
 e("localStorage.clear()")
 p.reload()
 for width in [320,375,393,667,734,768,852,932,1024,1440]:
@@ -67,6 +76,7 @@ p.fill(cap,'1e50')
 p.press(cap,'Tab')
 assert e('state.cap')==10000
 click('text=Load recommended')
+assert e("projectedSlots().LT.p.name==='Connor Howes'&&!active().some(x=>x.name==='David Sanders Jr.')")
 assert e('[active().length,spend()]')==[127,47990]
 p.reload()
 assert e('spend()')==47990
@@ -97,7 +107,7 @@ L('[aria-label="Roster status"]').select_option('inactive')
 click('.action')
 assert e('spend()')==47991-old
 click('text=Clear filters')
-assert L('tbody tr').count()==210
+assert L('tbody tr').count()==211
 click('nav >> text=Depth Chart')
 dt=e('projectedSlots().DT1.p.id')
 L('[aria-label="Starter DT2"]').select_option(dt)
@@ -116,7 +126,7 @@ for i in range(2):
  assert L('#leadError').inner_text()
  p.fill('[name=source]','https://example.org')
  click('#leadForm button')
- assert e('state.players.length===211')
+ assert e('state.players.length===212')
  click('text=Share or suggest')
  assert 'issues/new' in L('dialog a').get_attribute('href')
  click('dialog button:has-text("Close")')
@@ -127,7 +137,7 @@ click('#copyLead')
 lead=e('window.link')
 q=b.new_page()
 q.goto(lead)
-assert q.input_value('[name=player]')=='QA Test' and q.evaluate('state.players.length')==210
+assert q.input_value('[name=player]')=='QA Test' and q.evaluate('state.players.length')==211
 q.close()
 click('dialog button:has-text("Close")')
 click('header .primary')
@@ -154,15 +164,15 @@ for kind in ['depth chart','full roster']:
  assert e('!!window.sharedPNG')
 print('file sharing, cancel and retry passed')
 expected=e('JSON.stringify(state.players)')
-html=open('v2/index.html').read().replace("const CURRENT='dec27cb'","const CURRENT='future'").replace('let edition=CURRENT','editions.future=editions.dec27cb.slice(1).reverse();let edition=CURRENT')
+html=open('v2/index.html').read().replace("const CURRENT='howes'","const CURRENT='future'").replace('let edition=CURRENT','editions.future=editions.howes.slice(1).reverse();let edition=CURRENT')
 q=b.new_page()
 q.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
 q.goto(link)
 assert q.evaluate('JSON.stringify(state.players)')==expected and q.evaluate('state.depth.DT2')==dt
-assert q.evaluate("BASE.length===210&&editions.future.length===209")
+assert q.evaluate("BASE.length===211&&editions.future.length===210")
 q.goto(url+'#v2=WzQ5MDAwLFtdLHt9XQ==')
 assert q.evaluate('[spend(),BASE.length]')==[24000,147]
-assert e("""()=>{const before=state;for(const change of [x=>x.cap=-1,x=>x.players[0].cost=1e20,x=>x.players[1].id=x.players[0].id,x=>x.version='unknown',x=>x.players.at(-1).name='<invalid>',x=>x.players.at(-1).source='http://example.org']){
+assert e("""()=>{const before=state;for(const change of [x=>x.cap=-1,x=>x.players.find(p=>p.id==='ot-howes').cost=2501,x=>x.players[0].cost=1e20,x=>x.players[1].id=x.players[0].id,x=>x.version='unknown',x=>x.players.at(-1).name='<invalid>',x=>x.players.at(-1).source='http://example.org']){
 let x=JSON.parse(JSON.stringify(state));change(x);try{restore(x);return false}catch{}}
 return state===before}""")
 e("Storage.prototype.setItem=()=>{throw Error()};toggle('r0')")
