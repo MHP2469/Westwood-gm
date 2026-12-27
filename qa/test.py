@@ -18,6 +18,26 @@ e=p.evaluate
 L=p.locator
 click=p.click
 assert e('[active().length,spend(),sum(ret()),sum(fresh())]')==[108,24000,19000,5000]
+assert e("""sweep.length===64 && sweep.every(([id,name,school,pos,cost,note])=>{
+ const matches=BASE.filter(x=>x.name===name);
+ return matches.length===1 && matches[0].id===id && matches[0].cost===cost &&
+ !matches[0].active && matches[0].note.includes(note) && group(matches[0])
+})""")
+e("go('Scouting Board')")
+p.fill('#search','Desir')
+assert L('tbody tr').count()==2
+p.fill('#search','Sagapolutele')
+click('#results .plain')
+assert '3 yrs left' in L('dialog').inner_text()
+click('dialog button:has-text("Add at current offer")')
+assert e('spend()')==27500
+p.reload()
+assert e('spend()')==27500
+e("let oldSave=defaults('dec24');oldSave.players[0].cost=555;localStorage.setItem('westwood-gm-v2',JSON.stringify(oldSave))")
+p.reload()
+assert e("edition==='dec27'&&spend()===24005&&state.players.length===207")
+e("localStorage.clear()")
+p.reload()
 for width in [320,375,393,667,734,768,852,932,1024,1440]:
  p.set_viewport_size(dict(width=width,height=393 if 667<=width<=932 else 852))
  assert e("""Array.from($('nav').children,b=>b.textContent).every(t=>{
@@ -68,7 +88,7 @@ L('[aria-label="Roster status"]').select_option('inactive')
 click('.action')
 assert e('spend()')==47991-old
 click('text=Clear filters')
-assert L('tbody tr').count()==147
+assert L('tbody tr').count()==207
 click('nav >> text=Depth Chart')
 dt=e('projectedSlots().DT1.p.id')
 L('[aria-label="Starter DT2"]').select_option(dt)
@@ -87,7 +107,7 @@ for i in range(2):
  assert L('#leadError').inner_text()
  p.fill('[name=source]','https://example.org')
  click('#leadForm button')
- assert e('state.players.length===148')
+ assert e('state.players.length===208')
  click('text=Share or suggest')
  assert 'issues/new' in L('dialog a').get_attribute('href')
  click('dialog button:has-text("Close")')
@@ -98,7 +118,7 @@ click('#copyLead')
 lead=e('window.link')
 q=b.new_page()
 q.goto(lead)
-assert q.input_value('[name=player]')=='QA Test' and q.evaluate('state.players.length')==147
+assert q.input_value('[name=player]')=='QA Test' and q.evaluate('state.players.length')==207
 q.close()
 click('dialog button:has-text("Close")')
 click('header .primary')
@@ -125,14 +145,14 @@ for kind in ['depth chart','full roster']:
  assert e('!!window.sharedPNG')
 print('file sharing, cancel and retry passed')
 expected=e('JSON.stringify(state.players)')
-html=open('v2/index.html').read().replace("const CURRENT='dec24'","const CURRENT='future'").replace('let edition=CURRENT','editions.future=editions.dec24.slice(1).reverse();let edition=CURRENT')
+html=open('v2/index.html').read().replace("const CURRENT='dec27'","const CURRENT='future'").replace('let edition=CURRENT','editions.future=editions.dec27.slice(1).reverse();let edition=CURRENT')
 q=b.new_page()
 q.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
 q.goto(link)
 assert q.evaluate('JSON.stringify(state.players)')==expected and q.evaluate('state.depth.DT2')==dt
-assert q.evaluate("BASE.length===147&&editions.future.length===146")
+assert q.evaluate("BASE.length===207&&editions.future.length===206")
 q.goto(url+'#v2=WzQ5MDAwLFtdLHt9XQ==')
-assert q.evaluate('spend()')==24000
+assert q.evaluate('[spend(),BASE.length]')==[24000,147]
 assert e("""()=>{const before=state;for(const change of [x=>x.cap=-1,x=>x.players[0].cost=1e20,x=>x.players[1].id=x.players[0].id,x=>x.version='unknown',x=>x.players.at(-1).name='<invalid>',x=>x.players.at(-1).source='http://example.org']){
 let x=JSON.parse(JSON.stringify(state));change(x);try{restore(x);return false}catch{}}
 return state===before}""")
