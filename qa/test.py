@@ -1,0 +1,120 @@
+import threading,http.server
+server=http.server.ThreadingHTTPServer(("127.0.0.1",0),http.server.SimpleHTTPRequestHandler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+from playwright.sync_api import sync_playwright
+w=sync_playwright().start()
+import sys,shutil
+b=w.webkit.launch() if 'webkit' in sys.argv else w.chromium.launch(executable_path=shutil.which('chromium'))
+url=f'http://127.0.0.1:{server.server_port}/v2/'
+p=b.new_page(**(w.devices["iPhone 13"] if 'webkit' in sys.argv else {}))
+p.set_default_timeout(4500)
+errors=[]
+dialogs=[]
+p.on('pageerror',lambda e:errors.append(str(e)))
+p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+p.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
+p.goto(url)
+e=p.evaluate
+L=p.locator
+click=p.click
+assert e('[active().length,spend(),sum(ret()),sum(fresh())]')==[108,24000,19000,5000]
+for width in [320,375,390,768,1440]:
+ p.set_viewport_size(dict(width=width,height=844))
+ assert e("Array.from($('nav').children,b=>b.textContent).every(t=>{go(t);return document.documentElement.scrollWidth<=innerWidth})"),width
+p.set_viewport_size(dict(width=390 if 'webkit' in sys.argv else 1440,height=844))
+e("go('Dashboard')")
+cap='input[type=number]'
+p.fill(cap,'10000')
+p.press(cap,'Tab')
+assert '-14.00M' in L('#strip').inner_text()
+p.fill(cap,'1e50')
+p.press(cap,'Tab')
+assert e('state.cap')==10000
+click('text=Load recommended')
+assert e('[active().length,spend()]')==[127,47990]
+p.reload()
+assert e('spend()')==47990
+with p.expect_download() as d: click('text=Export')
+file=d.value.path()
+click('text=Reset to current')
+assert e('spend()')==24000
+L('input[type=file]').set_input_files(file)
+p.wait_for_function('spend()===47990')
+click('nav >> text=Roster Builder')
+L('[aria-label=Position]').select_option('QB')
+L('[aria-label="Roster status"]').select_option('active')
+assert L('tbody tr').count()==e("active().filter(p=>p.pos==='QB').length")
+click('button.sort:has-text("Offer")')
+assert e("Array.from(document.querySelectorAll('tbody .action'),b=>state.players.find(x=>b.ariaLabel==='Release '+x.name).cost).every((n,i,a)=>!i||n>=a[i-1])")
+assert e('sortDirection===1&&sortKey==="cost"')
+p.fill('#search','NiCo')
+click('#results .plain')
+old=e("active().find(p=>p.name.startsWith('Nico')).cost")
+p.fill('#offer','1')
+click('text=Save offer')
+assert e('spend()')==47991-old and '$1K' in L('#results').inner_text()
+click('.action')
+assert e("money(1)==='$0.001M' && !active().some(p=>p.name==='Nico Iamaleava')")
+assert e('spend()')==47990-old
+L('[aria-label="Roster status"]').select_option('inactive')
+click('.action')
+assert e('spend()')==47991-old
+click('nav >> text=Depth Chart')
+dt=e('projectedSlots().DT1.p.id')
+L('[aria-label="Starter DT2"]').select_option(dt)
+assert e("""()=>{let s=projectedSlots(),ids=Object.values(s).map(x=>x.p.id),used=new Set(ids);
+return used.size===22&&s.DT2.p.id===state.depth.DT2&&rotation('DT1',used).length===2}""")
+print('finance, import, board, depth passed',flush=True)
+for i in range(2):
+ click('nav >> text=Scouting Board')
+ click('text=Add a player')
+ p.fill('[name=player]','QA Test')
+ p.fill('[name=school]','Example')
+ L('[name=pos]').select_option('DT')
+ p.fill('[name=cost]','450')
+ p.fill('[name=source]','http://example.org')
+ click('#leadForm button')
+ assert L('#leadError').inner_text()
+ p.fill('[name=source]','https://example.org')
+ click('#leadForm button')
+ assert e('state.players.length===148')
+ click('text=Share or suggest')
+ assert 'issues/new' in L('dialog a').get_attribute('href')
+ click('dialog button:has-text("Close")')
+e("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>window.link=v}})")
+click('#results .plain')
+click('text=Share or suggest')
+click('#copyLead')
+lead=e('window.link')
+q=b.new_page()
+q.goto(lead)
+assert q.input_value('[name=player]')=='QA Test' and q.evaluate('state.players.length')==147
+q.close()
+click('dialog button:has-text("Close")')
+click('header .primary')
+for kind in ['depth chart','full roster']:
+ with p.expect_download(timeout=12000) as d: click('dialog button:has-text("Download '+kind+'")')
+ data=d.value.path().read_bytes()
+ assert data.startswith(b'\x89PNG') and len(data)>10000
+ print(kind,len(data),flush=True)
+e("Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>window.link=v}})")
+click('text=Copy roster link')
+link=e('window.link')
+expected=e('JSON.stringify(state.players)')
+html=open('v2/index.html').read().replace("const CURRENT='dec24'","const CURRENT='future'").replace('let edition=CURRENT','editions.future=editions.dec24.slice(1).reverse();let edition=CURRENT')
+q=b.new_page()
+q.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html))
+q.goto(link)
+assert q.evaluate('JSON.stringify(state.players)')==expected and q.evaluate('state.depth.DT2')==dt
+assert q.evaluate("BASE.length===147&&editions.future.length===146")
+q.goto(url+'#v2=WzQ5MDAwLFtdLHt9XQ==')
+assert q.evaluate('spend()')==24000
+assert e("""()=>{const before=state;for(const change of [x=>x.cap=-1,x=>x.players[0].cost=1e20,x=>x.players[1].id=x.players[0].id,x=>x.version='unknown',x=>x.players.at(-1).name='<invalid>',x=>x.players.at(-1).source='http://example.org']){
+let x=JSON.parse(JSON.stringify(state));change(x);try{restore(x);return false}catch{}}
+return state===before}""")
+e("Storage.prototype.setItem=()=>{throw Error()};toggle('r0')")
+assert 'Export' in L('#notice').inner_text()
+print(dialogs,errors)
+assert not errors
+b.close()
+w.stop()
