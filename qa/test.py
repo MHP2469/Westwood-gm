@@ -6,7 +6,7 @@ w=sync_playwright().start()
 import sys,shutil
 b=w.webkit.launch() if 'webkit' in sys.argv else w.chromium.launch(executable_path=shutil.which('chromium'))
 url=f'http://127.0.0.1:{server.server_port}/v2/'
-p=b.new_page(**(w.devices["iPhone 13"] if 'webkit' in sys.argv else {}))
+p=b.new_page(**(w.devices["iPhone 15"] if 'webkit' in sys.argv else {}))
 p.set_default_timeout(4500)
 errors=[]
 dialogs=[]
@@ -18,9 +18,16 @@ e=p.evaluate
 L=p.locator
 click=p.click
 assert e('[active().length,spend(),sum(ret()),sum(fresh())]')==[108,24000,19000,5000]
-for width in [320,375,390,768,1440]:
- p.set_viewport_size(dict(width=width,height=844))
- assert e("Array.from($('nav').children,b=>b.textContent).every(t=>{go(t);return document.documentElement.scrollWidth<=innerWidth})"),width
+for width in [320,375,393,667,734,768,852,932,1024,1440]:
+ p.set_viewport_size(dict(width=width,height=393 if 667<=width<=932 else 852))
+ assert e("""Array.from($('nav').children,b=>b.textContent).every(t=>{
+   go(t);
+   const fields=[...document.querySelectorAll('input,select')];
+   return document.documentElement.scrollWidth<=innerWidth &&
+    [...document.querySelectorAll('#strip small,#strip b,#strip button')].every(el=>getComputedStyle(el).whiteSpace==='nowrap') &&
+    (innerWidth>932||fields.every(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
+ })"""),width
+print('mobile layouts passed',flush=True)
 p.set_viewport_size(dict(width=390 if 'webkit' in sys.argv else 1440,height=844))
 e("go('Dashboard')")
 cap='input[type=number]'
@@ -49,6 +56,7 @@ assert e("Array.from(document.querySelectorAll('tbody .action'),b=>state.players
 assert e('sortDirection===1&&sortKey==="cost"')
 p.fill('#search','NiCo')
 click('#results .plain')
+assert e("getComputedStyle($('offer')).fontSize==='16px' || innerWidth>932")
 old=e("active().find(p=>p.name.startsWith('Nico')).cost")
 p.fill('#offer','1')
 click('text=Save offer')
@@ -59,6 +67,8 @@ assert e('spend()')==47990-old
 L('[aria-label="Roster status"]').select_option('inactive')
 click('.action')
 assert e('spend()')==47991-old
+click('text=Clear filters')
+assert L('tbody tr').count()==147
 click('nav >> text=Depth Chart')
 dt=e('projectedSlots().DT1.p.id')
 L('[aria-label="Starter DT2"]').select_option(dt)
@@ -100,6 +110,20 @@ for kind in ['depth chart','full roster']:
 e("Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>window.link=v}})")
 click('text=Copy roster link')
 link=e('window.link')
+# Exercise the Web Share file handoff without sending anything externally.
+e("""Object.defineProperties(navigator,{
+ canShare:{value:({files})=>files[0] instanceof File&&files[0].type==='image/png'},
+ share:{value:async({files})=>{window.sharedPNG=files[0];throw new DOMException('Canceled','AbortError')}}
+})""")
+for kind in ['depth chart','full roster']:
+ e("window.sharedPNG=null")
+ click('dialog button:has-text("Download '+kind+'")')
+ p.wait_for_function("window.sharedPNG && document.querySelector('#shareStatus img').naturalWidth>0")
+ assert e("sharedPNG.size>10000 && sharedPNG.name.endsWith('.png') && document.querySelector('#shareStatus img').src.startsWith('blob:')")
+ e("window.sharedPNG=null")
+ click('#shareStatus button')
+ assert e('!!window.sharedPNG')
+print('file sharing, cancel and retry passed')
 expected=e('JSON.stringify(state.players)')
 html=open('v2/index.html').read().replace("const CURRENT='dec24'","const CURRENT='future'").replace('let edition=CURRENT','editions.future=editions.dec24.slice(1).reverse();let edition=CURRENT')
 q=b.new_page()
